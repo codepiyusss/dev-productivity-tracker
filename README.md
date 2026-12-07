@@ -133,10 +133,13 @@ tracker edit 2 --clear-due-date
 tracker complete 2
 tracker reopen 2
 tracker delete 2                              # asks first; add --yes to skip
+tracker snooze 2 --days 3                     # move the due date forward
+tracker snooze 2 3 --until 2026-12-10         # snooze several tasks to a date
 ```
 
 - Priorities are `low`, `medium` or `high`.
 - Due dates must be real `YYYY-MM-DD` dates. Tasks past their date show `(OVERDUE)`.
+- Snoozing by days uses the current due date if it is today or later; overdue or undated tasks count from today.
 
 ### Recurring tasks
 
