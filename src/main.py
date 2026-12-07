@@ -28,6 +28,7 @@ from src.today import build_today_summary, format_today
 from src.notes import NoteManager
 from src.review import build_review, format_review
 from src.search import search_journal, search_tasks
+from src.urgency import rank_ready_tasks
 from src.timetracking import (
     STALE_AFTER_SECONDS, TimeTracker, format_time_summary
 )
@@ -86,6 +87,7 @@ EXAMPLES = """examples:
   python -m src.main add "Write docs" --priority high --due-date 2026-12-01 --tags work
   python -m src.main list --status pending --sort due_date --ascending
   python -m src.main complete 3
+  python -m src.main next --count 3
   python -m src.main goal set daily 3
   python -m src.main streak
   python -m src.main --db other.db stats --detailed
@@ -155,7 +157,7 @@ def build_parser():
     )
     list_parser.add_argument(
         "--sort",
-        choices=["title", "priority", "category", "created_at", "due_date"],
+        choices=["title", "priority", "category", "created_at", "due_date", "urgency"],
         default="created_at"
     )
     list_parser.add_argument("--ascending", action="store_true")
@@ -357,6 +359,14 @@ def build_parser():
 
     commands.add_parser(
         "today", help="Your day at a glance: overdue, due today, timer, goals"
+    )
+
+    next_parser = commands.add_parser(
+        "next", help="Suggest the most urgent ready tasks"
+    )
+    next_parser.add_argument(
+        "--count", type=positive_int, default=1,
+        help="How many tasks to suggest (default: 1)"
     )
 
     commands.add_parser(
@@ -1430,6 +1440,18 @@ def show_reminders(manager, days=7):
         print("No upcoming tasks.")
 
 
+def handle_next(manager, count):
+    ranked = rank_ready_tasks(manager.database)
+    if not ranked:
+        print("Nothing pending. All caught up!")
+        return 0
+
+    print(f"Next up ({count}):" if count > 1 else "Next up:")
+    for task, _, reason in ranked[:count]:
+        print(f"  [{task.task_id}] {task.title} - {reason}")
+    return 0
+
+
 def main(argv=None):
     """Run the CLI and return an exit code (0 = success)."""
     try:
@@ -1499,6 +1521,9 @@ def _run(argv=None):
         print(format_today(build_today_summary(manager.database)))
         return 0
 
+    if args.command == "next":
+        return handle_next(manager, args.count)
+
     if args.command == "search":
         return handle_search(manager, args)
 
@@ -1553,7 +1578,8 @@ def _run(argv=None):
                 status=args.status,
                 tags=args.tag,
                 sort_by=args.sort,
-                descending=not args.ascending
+                descending=not args.ascending,
+                today=date.today()
             )
         except ValueError as error:
             print(error)

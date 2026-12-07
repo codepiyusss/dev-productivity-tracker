@@ -26,3 +26,4 @@
 - Due date filters for task lists
 - Tag management: rename, merge and delete
 - JSON task import (round-trips with JSON export)
+- Urgency-ranked ready-task suggestions (`next`) and urgency list sorting
