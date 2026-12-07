@@ -13,6 +13,7 @@
 - Task editing, detail view and reopening
 - Input validation with clear CLI error messages
 - Time tracking with timers, manual entries and summaries
+- Time-entry export to CSV or JSON with date and task filters
 - Recurring tasks (daily, weekly, monthly)
 - Database backup, verification, restore and pruning
 - Task dependencies with ready and blocked views

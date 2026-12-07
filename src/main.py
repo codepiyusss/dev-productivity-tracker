@@ -31,6 +31,7 @@ from src.search import search_journal, search_tasks
 from src.timetracking import (
     STALE_AFTER_SECONDS, TimeTracker, format_time_summary
 )
+from src.time_export import collect_time_rows, export_time_rows
 from src.utils import (
     format_duration, normalize_tag, parse_duration, parse_tag_string, pluralize,
     validate_due_date
@@ -286,6 +287,17 @@ def build_parser():
         "--days", type=positive_int, default=7,
         help="How many days back to show (default: 7)"
     )
+
+    timer_export = timer_commands.add_parser(
+        "export", help="Export tracked time to CSV or JSON"
+    )
+    timer_export.add_argument("--format", choices=["csv", "json"], default="csv")
+    timer_export.add_argument(
+        "--output", help="Output file (default: time_export.<format>)"
+    )
+    timer_export.add_argument("--from-date", type=valid_date, help="First start date")
+    timer_export.add_argument("--to-date", type=valid_date, help="Last start date")
+    timer_export.add_argument("--task", dest="task_id", type=positive_int)
 
     backup = commands.add_parser("backup", help="Back up and restore the database")
     backup_commands = backup.add_subparsers(dest="backup_command", required=True)
@@ -1191,6 +1203,21 @@ def handle_timer(manager, args):
 
             for entry in entries:
                 print(format_time_entry(entry))
+
+        elif args.timer_command == "export":
+            rows = collect_time_rows(
+                manager.database,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                task_id=args.task_id,
+            )
+            output = args.output or f"time_export.{args.format}"
+            path = export_time_rows(rows, output, args.format)
+            hours = round(sum(row["seconds"] for row in rows) / 3600, 2)
+            print(
+                f"Exported {pluralize(len(rows), 'time entry', 'time entries')} "
+                f"({hours:g} hours) to: {path}"
+            )
 
         elif args.timer_command == "status":
             status = tracker.status()
