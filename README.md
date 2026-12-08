@@ -126,6 +126,7 @@ tracker list --overdue                        # pending tasks past their due dat
 tracker list --due-today
 tracker list --due-within 7                   # due in the next 7 days
 tracker list --no-due-date
+tracker list --limit 10                       # show only the first 10 matches
 tracker list --json                           # machine-readable output (also: show 3 --json, today --json)
 tracker show 2                                # full details of one task
 tracker edit 2 --priority high --due-date 2026-12-05
