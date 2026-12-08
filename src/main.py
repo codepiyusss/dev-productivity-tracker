@@ -162,6 +162,9 @@ def build_parser():
         default="created_at"
     )
     list_parser.add_argument("--ascending", action="store_true")
+    list_parser.add_argument(
+        "--limit", type=positive_int, help="Show at most this many tasks"
+    )
 
     export = commands.add_parser("export", help="Export tasks to CSV or JSON")
     export.add_argument("--format", choices=["csv", "json"], default="csv")
@@ -1719,6 +1722,9 @@ def _run(argv=None):
                 if not task.completed
                 and ((task.task_id in blocked_ids) == bool(args.blocked))
             ]
+
+        if args.limit is not None:
+            tasks = tasks[:args.limit]
 
         if not tasks:
             print("No matching tasks found.")
