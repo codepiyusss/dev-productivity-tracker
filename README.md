@@ -176,6 +176,7 @@ tracker complete 3 --force                    # finish a blocked task anyway
 ```bash
 tracker note add 3 Remember to check the CLI examples
 tracker note list 3
+tracker note edit 7 Replace the reminder with corrected information
 tracker note delete 7                         # asks first; add --yes to skip
 tracker show 3                                # notes appear at the bottom
 ```

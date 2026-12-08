@@ -68,6 +68,35 @@ def test_delete_returns_the_note_and_removes_it(notes):
     assert notes.list(1) == []
 
 
+def test_update_replaces_trimmed_text_and_preserves_timestamp(notes):
+    original = notes.add(1, "original", NOW)
+
+    updated = notes.update(original["note_id"], "  revised text  ")
+
+    assert updated["text"] == "revised text"
+    assert updated["created_at"] == original["created_at"]
+
+
+@pytest.mark.parametrize("text", ["", "  ", None])
+def test_update_rejects_empty_text(notes, text):
+    note = notes.add(1, "original", NOW)
+
+    with pytest.raises(ValueError, match="cannot be empty"):
+        notes.update(note["note_id"], text)
+
+    assert notes.list(1) == [note]
+
+
+def test_update_rejects_overlong_and_missing_notes(notes):
+    note = notes.add(1, "original", NOW)
+
+    with pytest.raises(ValueError, match="longer than 2000 characters"):
+        notes.update(note["note_id"], "x" * (MAX_NOTE_LENGTH + 1))
+
+    with pytest.raises(ValueError, match="Note 99 not found"):
+        notes.update(99, "replacement")
+
+
 def test_deleting_a_missing_note_is_an_error(notes):
     with pytest.raises(ValueError, match="Note 5 not found"):
         notes.delete(5)

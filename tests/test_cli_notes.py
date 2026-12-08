@@ -76,6 +76,29 @@ def test_delete_with_yes(run, capsys):
     assert Database(run.db).get_notes(1) == []
 
 
+def test_edit_note_replaces_text_and_keeps_timestamp(run, capsys):
+    run("note", "add", "1", "original text")
+    original = Database(run.db).get_note(1)
+    capsys.readouterr()
+
+    assert run("note", "edit", "1", "updated", "text") == 0
+
+    assert "Note #1 updated." in capsys.readouterr().out
+    updated = Database(run.db).get_note(1)
+    assert updated["text"] == "updated text"
+    assert updated["created_at"] == original["created_at"]
+
+
+def test_edit_note_rejects_missing_or_blank_text(run, capsys):
+    assert run("note", "edit", "9", "replacement") == 1
+    assert "Note 9 not found." in capsys.readouterr().out
+
+    run("note", "add", "1", "original")
+    capsys.readouterr()
+    assert run("note", "edit", "1", "   ") == 1
+    assert "cannot be empty" in capsys.readouterr().out
+
+
 def test_delete_asks_first_and_cancels_by_default(run, capsys, monkeypatch):
     run("note", "add", "1", "keep me")
     monkeypatch.setattr("builtins.input", lambda prompt: "")
