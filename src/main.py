@@ -404,6 +404,10 @@ def build_parser():
     note_list = note_commands.add_parser("list", help="Show a task's notes")
     note_list.add_argument("task_id", type=positive_int)
 
+    note_edit = note_commands.add_parser("edit", help="Edit a note's text")
+    note_edit.add_argument("note_id", type=positive_int)
+    note_edit.add_argument("text", nargs="+", help="The replacement note")
+
     note_delete = note_commands.add_parser("delete", help="Delete a note by its number")
     note_delete.add_argument("note_id", type=positive_int)
     note_delete.add_argument("-y", "--yes", action="store_true", help="Delete without asking")
@@ -896,6 +900,9 @@ def handle_note(manager, args):
 
             notes.delete(args.note_id)
             print(f"Note #{args.note_id} deleted.")
+        elif args.note_command == "edit":
+            note = notes.update(args.note_id, " ".join(args.text))
+            print(f"Note #{note['note_id']} updated.")
     except ValueError as error:
         print(error)
         return 1

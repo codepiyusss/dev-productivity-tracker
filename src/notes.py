@@ -34,6 +34,30 @@ class NoteManager:
         """A task's notes, oldest first."""
         return self.database.get_notes(task_id)
 
+    def update(self, note_id: int, text: str) -> Dict:
+        """Replace a note's text while preserving its original timestamp."""
+        if self.database.get_note(note_id) is None:
+            raise ValueError(f"Note {note_id} not found.")
+
+        cleaned = str(text or "").strip()
+
+        if not cleaned:
+            raise ValueError("A note cannot be empty.")
+
+        if len(cleaned) > MAX_NOTE_LENGTH:
+            raise ValueError(
+                f"A note cannot be longer than {MAX_NOTE_LENGTH} characters "
+                f"(this one has {len(cleaned)})."
+            )
+
+        if not self.database.update_note(note_id, cleaned):
+            raise ValueError(f"Note {note_id} not found.")
+
+        updated = self.database.get_note(note_id)
+        if updated is None:
+            raise ValueError(f"Note {note_id} not found.")
+        return updated
+
     def delete(self, note_id: int) -> Dict:
         """Delete a note and return it. Raises ValueError if it does not exist."""
         note = self.database.get_note(note_id)

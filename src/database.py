@@ -391,6 +391,14 @@ class Database:
             ).fetchone()
         return dict(row) if row else None
 
+    def update_note(self, note_id: int, text: str) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE task_notes SET text = ? WHERE note_id = ?",
+                (text, note_id)
+            )
+        return cursor.rowcount > 0
+
     def delete_note(self, note_id: int) -> bool:
         with self._connect() as connection:
             cursor = connection.execute(
