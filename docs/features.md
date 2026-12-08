@@ -13,6 +13,7 @@
 - Task editing, detail view and reopening
 - Input validation with clear CLI error messages
 - Time tracking with timers, manual entries and summaries
+- Time-entry export to CSV or JSON with date and task filters
 - Recurring tasks (daily, weekly, monthly)
 - Database backup, verification, restore and pruning
 - Task dependencies with ready and blocked views
@@ -26,3 +27,4 @@
 - Due date filters for task lists
 - Tag management: rename, merge and delete
 - JSON task import (round-trips with JSON export)
+- Urgency-ranked ready-task suggestions (`next`) and urgency list sorting

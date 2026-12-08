@@ -126,7 +126,9 @@ tracker list --overdue                        # pending tasks past their due dat
 tracker list --due-today
 tracker list --due-within 7                   # due in the next 7 days
 tracker list --no-due-date
+tracker list --sort urgency                   # most urgent tasks first
 tracker list --json                           # machine-readable output (also: show 3 --json, today --json)
+tracker next --count 3                        # suggest up to three ready tasks
 tracker show 2                                # full details of one task
 tracker edit 2 --priority high --due-date 2026-12-05
 tracker edit 2 --clear-due-date
@@ -137,6 +139,7 @@ tracker delete 2                              # asks first; add --yes to skip
 
 - Priorities are `low`, `medium` or `high`.
 - Due dates must be real `YYYY-MM-DD` dates. Tasks past their date show `(OVERDUE)`.
+- `next` suggests ready tasks using priority and deadline urgency; blocked and completed tasks are excluded.
 
 ### Recurring tasks
 
@@ -211,6 +214,7 @@ tracker timer stop
 tracker timer log 2 1h30m --date 2026-11-08   # add time you did not track live
 tracker timer list --days 7
 tracker timer summary                         # by day, category and task
+tracker timer export --format csv --output time.csv --from-date 2026-11-01 --to-date 2026-11-30
 tracker timer delete 4                        # remove a mistaken entry
 ```
 
