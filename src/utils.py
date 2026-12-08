@@ -126,3 +126,16 @@ def pluralize(count, singular, plural=None):
     word = singular if count == 1 else (plural or singular + "s")
 
     return f"{count} {word}"
+
+
+def unique_ids(ids):
+    """Return IDs once each, preserving their first-seen order."""
+    seen = set()
+    unique = []
+
+    for task_id in ids:
+        if task_id not in seen:
+            seen.add(task_id)
+            unique.append(task_id)
+
+    return unique

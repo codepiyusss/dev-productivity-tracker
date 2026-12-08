@@ -28,12 +28,14 @@ from src.today import build_today_summary, format_today
 from src.notes import NoteManager
 from src.review import build_review, format_review
 from src.search import search_journal, search_tasks
+from src.urgency import rank_ready_tasks
 from src.timetracking import (
     STALE_AFTER_SECONDS, TimeTracker, format_time_summary
 )
+from src.time_export import collect_time_rows, export_time_rows
 from src.utils import (
     format_duration, normalize_tag, parse_duration, parse_tag_string, pluralize,
-    validate_due_date
+    unique_ids, validate_due_date
 )
 from datetime import date, timedelta
 
@@ -86,6 +88,7 @@ EXAMPLES = """examples:
   python -m src.main add "Write docs" --priority high --due-date 2026-12-01 --tags work
   python -m src.main list --status pending --sort due_date --ascending
   python -m src.main complete 3
+  python -m src.main next --count 3
   python -m src.main goal set daily 3
   python -m src.main streak
   python -m src.main --db other.db stats --detailed
@@ -155,7 +158,7 @@ def build_parser():
     )
     list_parser.add_argument(
         "--sort",
-        choices=["title", "priority", "category", "created_at", "due_date"],
+        choices=["title", "priority", "category", "created_at", "due_date", "urgency"],
         default="created_at"
     )
     list_parser.add_argument("--ascending", action="store_true")
@@ -290,6 +293,17 @@ def build_parser():
         help="How many days back to show (default: 7)"
     )
 
+    timer_export = timer_commands.add_parser(
+        "export", help="Export tracked time to CSV or JSON"
+    )
+    timer_export.add_argument("--format", choices=["csv", "json"], default="csv")
+    timer_export.add_argument(
+        "--output", help="Output file (default: time_export.<format>)"
+    )
+    timer_export.add_argument("--from-date", type=valid_date, help="First start date")
+    timer_export.add_argument("--to-date", type=valid_date, help="Last start date")
+    timer_export.add_argument("--task", dest="task_id", type=positive_int)
+
     backup = commands.add_parser("backup", help="Back up and restore the database")
     backup_commands = backup.add_subparsers(dest="backup_command", required=True)
 
@@ -362,6 +376,14 @@ def build_parser():
         "today", help="Your day at a glance: overdue, due today, timer, goals"
     )
 
+    next_parser = commands.add_parser(
+        "next", help="Suggest the most urgent ready tasks"
+    )
+    next_parser.add_argument(
+        "--count", type=positive_int, default=1,
+        help="How many tasks to suggest (default: 1)"
+    )
+
     commands.add_parser(
         "doctor", help="Check the database and installation for problems"
     )
@@ -430,7 +452,7 @@ def build_parser():
     )
 
     complete = commands.add_parser("complete", help="Complete a task")
-    complete.add_argument("task_id", type=positive_int)
+    complete.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
     complete.add_argument(
         "--force", action="store_true",
         help="Complete the task even if it is waiting on unfinished tasks"
@@ -440,7 +462,7 @@ def build_parser():
     show.add_argument("task_id", type=positive_int)
 
     reopen = commands.add_parser("reopen", help="Move a completed task back to pending")
-    reopen.add_argument("task_id", type=positive_int)
+    reopen.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
 
     edit = commands.add_parser("edit", help="Change fields of an existing task")
     edit.add_argument("task_id", type=positive_int)
@@ -460,7 +482,7 @@ def build_parser():
     )
 
     delete = commands.add_parser("delete", help="Delete a task")
-    delete.add_argument("task_id", type=positive_int)
+    delete.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
     delete.add_argument(
         "-y", "--yes", action="store_true",
         help="Delete without asking for confirmation"
@@ -781,37 +803,128 @@ def confirm(question):
 
 
 def handle_delete(manager, args):
-    task = manager.get_task(args.task_id)
+    task_ids = unique_ids(args.task_ids)
+    tasks = []
+    missing = []
 
-    if task is None:
-        print("Task not found.")
+    for task_id in task_ids:
+        task = manager.get_task(task_id)
+        if task is None:
+            missing.append(task_id)
+            if len(task_ids) == 1:
+                print("Task not found.")
+            else:
+                print(f"Task {task_id} not found.")
+        else:
+            tasks.append(task)
+
+    if not tasks:
         return 1
 
-    if not args.yes and not confirm(
-        f"Delete task {task.task_id} '{task.title}'? This cannot be undone."
-    ):
-        print("Cancelled. Nothing was deleted.")
-        return 0
+    if len(tasks) == 1:
+        question = (
+            f"Delete task {tasks[0].task_id} '{tasks[0].title}'? "
+            "This cannot be undone."
+        )
+    else:
+        print(f"About to delete {len(tasks)} tasks:")
+        for task in tasks:
+            print(f"  [{task.task_id}] {task.title}")
+        question = f"Delete these {len(tasks)} tasks? This cannot be undone."
 
-    manager.delete_task(args.task_id)
-    print("Task deleted.")
-    return 0
+    if not args.yes and not confirm(question):
+        print("Cancelled. Nothing was deleted.")
+        return 1 if missing else 0
+
+    for task in tasks:
+        manager.delete_task(task.task_id)
+
+    if len(tasks) == 1:
+        print("Task deleted.")
+    else:
+        print(f"Deleted {len(tasks)} tasks.")
+    return 1 if missing else 0
 
 
 def handle_reopen(manager, args):
-    task = manager.get_task(args.task_id)
+    task_ids = unique_ids(args.task_ids)
+    failed = False
 
-    if task is None:
+    for task_id in task_ids:
+        task = manager.get_task(task_id)
+        if task is None:
+            print(
+                "Task not found." if len(task_ids) == 1
+                else f"Task {task_id} not found."
+            )
+            failed = True
+        elif not task.completed:
+            print(f"Task {task.task_id} is already pending.")
+        else:
+            manager.reopen_task(task_id)
+            print(f"Task {task.task_id} reopened.")
+
+    return 1 if failed else 0
+
+
+def handle_complete(manager, args, task_id, show_summary=True):
+    blockers = DependencyManager(manager.database).get_blockers(task_id)
+    task_to_complete = manager.get_task(task_id)
+
+    if (
+        blockers and not args.force
+        and task_to_complete is not None and not task_to_complete.completed
+    ):
+        print(f"Task {task_id} is waiting on unfinished tasks:")
+        for blocker in blockers:
+            print(f"  [{blocker.task_id}] {blocker.title}")
+        print("Finish those first, or use --force to complete it anyway.")
+        return 1
+
+    stopped = None
+    running = manager.database.get_running_entry()
+    if running and running["task_id"] == task_id:
+        stopped = TimeTracker(manager.database).stop()
+
+    done, following = manager.complete_with_recurrence(task_id)
+
+    if not done:
         print("Task not found.")
         return 1
 
-    if not task.completed:
-        print(f"Task {task.task_id} is already pending.")
-        return 0
-
-    manager.reopen_task(args.task_id)
-    print(f"Task {task.task_id} reopened.")
+    print("Task completed.")
+    if following:
+        print(
+            f"Next occurrence created: [{following.task_id}] "
+            f"{following.title} (due {following.due_date})"
+        )
+    if stopped:
+        print(f"Timer stopped automatically ({format_duration(stopped['seconds'])}).")
+    freed = DependencyManager(manager.database).get_newly_ready(task_id)
+    if freed:
+        print("Now ready to start:")
+        for freed_task in freed:
+            print(f"  [{freed_task.task_id}] {freed_task.title}")
+    if show_summary:
+        for item in GoalTracker(manager.database).get_all_progress():
+            print(format_progress(item))
+        print(describe_streak(manager))
     return 0
+
+
+def handle_complete_many(manager, args):
+    task_ids = unique_ids(args.task_ids)
+    failed = False
+
+    for index, task_id in enumerate(task_ids):
+        if len(task_ids) > 1:
+            print(f"== Task {task_id} ==")
+        result = handle_complete(
+            manager, args, task_id, show_summary=index == len(task_ids) - 1
+        )
+        failed = failed or result != 0
+
+    return 1 if failed else 0
 
 
 def format_time_entry(entry):
@@ -1195,6 +1308,21 @@ def handle_timer(manager, args):
             for entry in entries:
                 print(format_time_entry(entry))
 
+        elif args.timer_command == "export":
+            rows = collect_time_rows(
+                manager.database,
+                from_date=args.from_date,
+                to_date=args.to_date,
+                task_id=args.task_id,
+            )
+            output = args.output or f"time_export.{args.format}"
+            path = export_time_rows(rows, output, args.format)
+            hours = round(sum(row["seconds"] for row in rows) / 3600, 2)
+            print(
+                f"Exported {pluralize(len(rows), 'time entry', 'time entries')} "
+                f"({hours:g} hours) to: {path}"
+            )
+
         elif args.timer_command == "status":
             status = tracker.status()
 
@@ -1433,6 +1561,18 @@ def show_reminders(manager, days=7):
         print("No upcoming tasks.")
 
 
+def handle_next(manager, count):
+    ranked = rank_ready_tasks(manager.database)
+    if not ranked:
+        print("Nothing pending. All caught up!")
+        return 0
+
+    print(f"Next up ({count}):" if count > 1 else "Next up:")
+    for task, _, reason in ranked[:count]:
+        print(f"  [{task.task_id}] {task.title} - {reason}")
+    return 0
+
+
 def main(argv=None):
     """Run the CLI and return an exit code (0 = success)."""
     try:
@@ -1502,6 +1642,9 @@ def _run(argv=None):
         print(format_today(build_today_summary(manager.database)))
         return 0
 
+    if args.command == "next":
+        return handle_next(manager, args.count)
+
     if args.command == "search":
         return handle_search(manager, args)
 
@@ -1556,7 +1699,8 @@ def _run(argv=None):
                 status=args.status,
                 tags=args.tag,
                 sort_by=args.sort,
-                descending=not args.ascending
+                descending=not args.ascending,
+                today=date.today()
             )
         except ValueError as error:
             print(error)
@@ -1594,46 +1738,7 @@ def _run(argv=None):
             ))
 
     elif args.command == "complete":
-        blockers = DependencyManager(manager.database).get_blockers(args.task_id)
-        task_to_complete = manager.get_task(args.task_id)
-
-        if (
-            blockers and not args.force
-            and task_to_complete is not None and not task_to_complete.completed
-        ):
-            print(f"Task {args.task_id} is waiting on unfinished tasks:")
-            for blocker in blockers:
-                print(f"  [{blocker.task_id}] {blocker.title}")
-            print("Finish those first, or use --force to complete it anyway.")
-            return 1
-
-        stopped = None
-        running = manager.database.get_running_entry()
-        if running and running["task_id"] == args.task_id:
-            stopped = TimeTracker(manager.database).stop()
-
-        done, following = manager.complete_with_recurrence(args.task_id)
-
-        if done:
-            print("Task completed.")
-            if following:
-                print(
-                    f"Next occurrence created: [{following.task_id}] "
-                    f"{following.title} (due {following.due_date})"
-                )
-            if stopped:
-                print(f"Timer stopped automatically ({format_duration(stopped['seconds'])}).")
-            freed = DependencyManager(manager.database).get_newly_ready(args.task_id)
-            if freed:
-                print("Now ready to start:")
-                for freed_task in freed:
-                    print(f"  [{freed_task.task_id}] {freed_task.title}")
-            for item in GoalTracker(manager.database).get_all_progress():
-                print(format_progress(item))
-            print(describe_streak(manager))
-        else:
-            print("Task not found.")
-            return 1
+        return handle_complete_many(manager, args)
 
     elif args.command == "stats":
         analytics = ProductivityAnalytics(manager.database)
