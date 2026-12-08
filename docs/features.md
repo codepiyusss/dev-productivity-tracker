@@ -27,3 +27,4 @@
 - Due date filters for task lists
 - Tag management: rename, merge and delete
 - JSON task import (round-trips with JSON export)
+- Multi-ID `complete`, `reopen` and `delete` commands
