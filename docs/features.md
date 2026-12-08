@@ -27,3 +27,4 @@
 - Tag management: rename, merge and delete
 - JSON task import (round-trips with JSON export)
 - Multi-ID `complete`, `reopen` and `delete` commands
+- Snooze one or more task deadlines by a number of days or a chosen date

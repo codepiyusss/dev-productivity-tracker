@@ -4,6 +4,7 @@ from typing import List, Optional, Tuple
 from src.database import Database
 from src.models.task import Task
 from src.recurrence import next_due_date, validate_rule
+from src.snooze import snoozed_due_date
 from src.utils import normalize_tag, validate_due_date
 
 PRIORITIES = {"low", "medium", "high"}
@@ -142,6 +143,24 @@ class TaskManager:
 
         self.database.update_task(task)
         return task
+
+    def snooze_task(
+        self, task_id: int, days=None, until=None, today: Optional[date] = None
+    ) -> Optional[Tuple[Task, Optional[str], str]]:
+        """Move a task's due date and return the task and old/new dates."""
+        task = self.get_task(task_id)
+
+        if task is None:
+            return None
+
+        old_due = task.due_date
+        new_due = snoozed_due_date(task, days=days, until=until, today=today)
+        updated = self.update_task(task_id, due_date=new_due.isoformat())
+
+        if updated is None:
+            return None
+
+        return updated, old_due, new_due.isoformat()
 
     def rename_tag(self, old: str, new: str) -> int:
         """Rename a tag everywhere. Returns how many tasks were changed.

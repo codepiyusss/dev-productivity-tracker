@@ -439,6 +439,18 @@ def build_parser():
     reopen = commands.add_parser("reopen", help="Move a completed task back to pending")
     reopen.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
 
+    snooze = commands.add_parser("snooze", help="Move a task's due date later")
+    snooze.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
+    snooze_options = snooze.add_mutually_exclusive_group(required=True)
+    snooze_options.add_argument(
+        "--days", type=positive_int, metavar="DAYS",
+        help="Move the due date forward by this many days"
+    )
+    snooze_options.add_argument(
+        "--until", type=valid_date, metavar="DATE",
+        help="Set the due date to YYYY-MM-DD"
+    )
+
     edit = commands.add_parser("edit", help="Change fields of an existing task")
     edit.add_argument("task_id", type=positive_int)
     edit.add_argument("--title")
@@ -898,6 +910,33 @@ def handle_complete_many(manager, args):
             manager, args, task_id, show_summary=index == len(task_ids) - 1
         )
         failed = failed or result != 0
+
+    return 1 if failed else 0
+
+
+def handle_snooze(manager, args):
+    failed = False
+
+    for task_id in unique_ids(args.task_ids):
+        try:
+            result = manager.snooze_task(
+                task_id, days=args.days, until=args.until
+            )
+        except ValueError as error:
+            print(f"Task {task_id}: {error}")
+            failed = True
+            continue
+
+        if result is None:
+            print(f"Task {task_id} not found.")
+            failed = True
+            continue
+
+        task, old_due, new_due = result
+        print(
+            f"[{task.task_id}] {task.title}: due "
+            f"{old_due or 'never'} -> {new_due}"
+        )
 
     return 1 if failed else 0
 
@@ -1617,6 +1656,9 @@ def _run(argv=None):
 
     if args.command == "reopen":
         return handle_reopen(manager, args)
+
+    if args.command == "snooze":
+        return handle_snooze(manager, args)
 
     if args.command == "add":
         try:
