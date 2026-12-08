@@ -286,9 +286,11 @@ def build_parser():
     timer_list = timer_commands.add_parser("list", help="List recorded time entries")
     timer_list.add_argument("--task", dest="task_id", type=positive_int)
     timer_list.add_argument(
-        "--days", type=positive_int, default=7,
-        help="How many days back to show (default: 7)"
+        "--days", type=positive_int,
+        help="How many days back to show (default: 7 when no date bounds are given)"
     )
+    timer_list.add_argument("--from-date", type=valid_date, help="First start date")
+    timer_list.add_argument("--to-date", type=valid_date, help="Last start date")
 
     timer_export = timer_commands.add_parser(
         "export", help="Export tracked time to CSV or JSON"
@@ -1296,10 +1298,20 @@ def handle_timer(manager, args):
                 print(format_time_summary(summary))
 
         elif args.timer_command == "list":
-            entries = tracker.list_entries(args.task_id, args.days)
+            days = args.days
+            if days is None and not args.from_date and not args.to_date:
+                days = 7
+            from_day = date.fromisoformat(args.from_date) if args.from_date else None
+            to_day = date.fromisoformat(args.to_date) if args.to_date else None
+            entries = tracker.list_entries(
+                args.task_id, days, from_date=from_day, to_date=to_day
+            )
 
             if not entries:
-                print(f"No time entries in the last {pluralize(args.days, 'day')}.")
+                if args.from_date or args.to_date:
+                    print("No time entries match the requested filters.")
+                else:
+                    print(f"No time entries in the last {pluralize(days, 'day')}.")
                 return 0
 
             for entry in entries:

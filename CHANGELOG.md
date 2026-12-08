@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Add `next [--count N]` to rank ready tasks by priority and deadline urgency; `list --sort urgency` uses the same score. Fix `list --sort priority` so high priorities sort above medium and low.
+- Add inclusive `timer list --from-date` and `--to-date` filters; date bounds replace the default seven-day window unless `--days` is also specified.
 - `import` now accepts JSON files as well as CSV (guessed from `.json`, or use `--format`). A file made by `export --format json` imports back with its tags and repeat rules; bad items are reported by number.
 - Add tag management: `tag rename OLD NEW`, `tag merge SOURCE TARGET` and `tag delete TAG`. Rename refuses to clobber an existing tag (use merge); delete asks first.
 - `tag` commands now return exit code 1 when they fail.
