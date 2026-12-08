@@ -130,6 +130,7 @@ tracker list --json                           # machine-readable output (also: s
 tracker show 2                                # full details of one task
 tracker edit 2 --priority high --due-date 2026-12-05
 tracker edit 2 --clear-due-date
+tracker duplicate 2                           # copy task details and tags
 tracker complete 2
 tracker reopen 2
 tracker delete 2                              # asks first; add --yes to skip

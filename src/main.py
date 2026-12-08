@@ -456,6 +456,12 @@ def build_parser():
         "--clear-due-date", action="store_true", help="Remove the due date"
     )
 
+    duplicate = commands.add_parser(
+        "duplicate", help="Create a new task from an existing task"
+    )
+    duplicate.add_argument("task_id", type=positive_int)
+    duplicate.add_argument("--title", help="Use a different title for the copy")
+
     delete = commands.add_parser("delete", help="Delete a task")
     delete.add_argument("task_id", type=positive_int)
     delete.add_argument(
@@ -700,6 +706,32 @@ def handle_edit(manager, args):
 
     print(f"Task {task.task_id} updated.")
     print(format_task_line(task))
+    return 0
+
+
+def handle_duplicate(manager, args):
+    source = manager.get_task(args.task_id)
+
+    if source is None:
+        print("Task not found.")
+        return 1
+
+    try:
+        duplicate = manager.create_task(
+            title=args.title if args.title is not None else source.title,
+            description=source.description,
+            priority=source.priority,
+            category=source.category,
+            due_date=source.due_date,
+            tags=source.tags,
+            recurrence=source.recurrence,
+        )
+    except ValueError as error:
+        print(f"Could not duplicate task: {error}")
+        return 1
+
+    print(f"Task duplicated. New ID: {duplicate.task_id}")
+    print(format_task_line(duplicate))
     return 0
 
 
@@ -1485,6 +1517,9 @@ def _run(argv=None):
 
     if args.command == "edit":
         return handle_edit(manager, args)
+
+    if args.command == "duplicate":
+        return handle_duplicate(manager, args)
 
     if args.command == "timer":
         return handle_timer(manager, args)
