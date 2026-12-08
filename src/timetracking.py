@@ -212,6 +212,26 @@ class TimeTracker:
             "seconds": entry_seconds({**running, "ended_at": _stamp(ended)}),
         }
 
+    def update_entry_duration(self, entry_id: int, seconds: int) -> Dict:
+        """Correct a finished entry's duration without changing its start time."""
+        if seconds <= 0:
+            raise ValueError("Duration must be greater than zero.")
+
+        entry = self.database.get_time_entry(entry_id)
+        if entry is None:
+            raise ValueError(f"Time entry {entry_id} not found.")
+        if entry["ended_at"] is None:
+            raise ValueError("A running timer cannot be edited; stop it first.")
+
+        ended_at = _stamp(_parse(entry["started_at"]) + timedelta(seconds=seconds))
+        if not self.database.update_time_entry(entry_id, ended_at):
+            raise ValueError(
+                f"Time entry {entry_id} could not be edited; it may be running "
+                "or no longer exists."
+            )
+
+        return {**entry, "ended_at": ended_at, "seconds": seconds}
+
 
 def entry_seconds(entry: Dict, now: Optional[datetime] = None) -> int:
     """Length of an entry in seconds. Running entries use `now`."""

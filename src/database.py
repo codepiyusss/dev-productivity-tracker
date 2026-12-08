@@ -250,6 +250,16 @@ class Database:
             )
         return cursor.rowcount > 0
 
+    def update_time_entry(self, entry_id: int, ended_at: str) -> bool:
+        """Change the end of a finished entry; running timers are not editable."""
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "UPDATE time_entries SET ended_at = ? "
+                "WHERE entry_id = ? AND ended_at IS NOT NULL",
+                (ended_at, entry_id)
+            )
+        return cursor.rowcount > 0
+
     def get_time_entries(
         self,
         task_id: Optional[int] = None,

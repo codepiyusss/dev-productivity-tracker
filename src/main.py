@@ -272,6 +272,15 @@ def build_parser():
         "-y", "--yes", action="store_true", help="Delete without asking"
     )
 
+    timer_edit = timer_commands.add_parser(
+        "edit", help="Correct the duration of a finished time entry"
+    )
+    timer_edit.add_argument("entry_id", type=positive_int)
+    timer_edit.add_argument(
+        "duration", type=duration_seconds,
+        help="New duration, e.g. 45m, 1h30m or 1:30"
+    )
+
     timer_summary = timer_commands.add_parser(
         "summary", help="Total time by day, category and task"
     )
@@ -1173,6 +1182,13 @@ def handle_timer(manager, args):
 
             manager.database.delete_time_entry(args.entry_id)
             print(f"Time entry {args.entry_id} deleted.")
+
+        elif args.timer_command == "edit":
+            entry = tracker.update_entry_duration(args.entry_id, args.duration)
+            print(
+                f"Time entry {args.entry_id} updated to "
+                f"{format_duration(entry['seconds'])}."
+            )
 
         elif args.timer_command == "summary":
             summary = tracker.get_summary(days=args.days)

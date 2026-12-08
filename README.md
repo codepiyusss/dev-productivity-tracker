@@ -210,6 +210,7 @@ tracker timer stop
 tracker timer log 2 1h30m --date 2026-11-08   # add time you did not track live
 tracker timer list --days 7
 tracker timer summary                         # by day, category and task
+tracker timer edit 4 1h30m                    # correct a finished entry's duration
 tracker timer delete 4                        # remove a mistaken entry
 ```
 
