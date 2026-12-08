@@ -55,6 +55,20 @@ def test_sort_by_title(tasks):
     )
 
 
+def test_priority_sort_is_high_to_low_by_default():
+    manager = TaskManager(Database(":memory:"))
+    manager.create_task("Low", priority="low")
+    manager.create_task("Medium", priority="medium")
+    manager.create_task("First high", priority="high")
+    manager.create_task("Second high", priority="high")
+
+    result = filter_tasks(manager.get_all_tasks(), sort_by="priority")
+
+    assert [task.priority for task in result] == [
+        "high", "high", "medium", "low"
+    ]
+
+
 def test_invalid_status(tasks):
     with pytest.raises(ValueError):
         filter_tasks(tasks, status="archived")

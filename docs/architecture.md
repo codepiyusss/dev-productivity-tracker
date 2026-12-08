@@ -32,3 +32,9 @@ prints results.
 and `DependencyManager`, which validates new links and answers questions such as which tasks
 are blocked, ready, or freed by completing a task. The CLI (`handle_depend` and the `list`,
 `show` and `complete` commands in `src/main.py`) only formats and prints the results.
+
+## Urgency
+
+`src/urgency.py` scores tasks from priority and due-date distance, explains the score in
+short text, and ranks ready pending tasks through `DependencyManager`. The `next` command
+uses that ranking; `list --sort urgency` applies the same score to its filtered tasks.
