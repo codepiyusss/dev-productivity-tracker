@@ -1,7 +1,10 @@
 ﻿from datetime import date, timedelta
 from typing import List, Optional
 from src.models.task import Task
+from src.urgency import urgency_score
 from src.utils import normalize_tags
+
+PRIORITY_RANK = {"low": 1, "medium": 2, "high": 3}
 
 
 def filter_tasks(
@@ -12,7 +15,8 @@ def filter_tasks(
     status: Optional[str] = None,
     tags: Optional[List[str]] = None,
     sort_by: str = "created_at",
-    descending: bool = True
+    descending: bool = True,
+    today: Optional[date] = None
 ) -> List[Task]:
     result = list(tasks)
 
@@ -43,10 +47,11 @@ def filter_tasks(
 
     sort_fields = {
         "title": lambda t: t.title.casefold(),
-        "priority": lambda t: t.priority.casefold(),
+        "priority": lambda t: PRIORITY_RANK.get(t.priority.casefold(), 0),
         "category": lambda t: t.category.casefold(),
         "created_at": lambda t: t.created_at,
-        "due_date": lambda t: t.due_date or "9999-12-31"
+        "due_date": lambda t: t.due_date or "9999-12-31",
+        "urgency": lambda t: urgency_score(t, today)
     }
 
     if sort_by not in sort_fields:
