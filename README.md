@@ -137,6 +137,8 @@ tracker delete 2                              # asks first; add --yes to skip
 
 - Priorities are `low`, `medium` or `high`.
 - Due dates must be real `YYYY-MM-DD` dates. Tasks past their date show `(OVERDUE)`.
+- JSON output returns task objects (including tags); `show --json` adds notes,
+  dependencies and tracked time, while `today --json` serializes the dashboard data.
 
 ### Recurring tasks
 
