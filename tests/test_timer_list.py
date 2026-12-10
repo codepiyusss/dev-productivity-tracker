@@ -37,6 +37,39 @@ def test_list_entries_limits_by_days_and_task(tracker):
     assert [e["task_id"] for e in tracker.list_entries(task_id=2, days=30, now=NOW)] == [2]
 
 
+def test_list_entries_supports_inclusive_date_bounds_and_task_filter(tracker):
+    tracker.database.add_time_entry(
+        1, "2026-11-08T09:00:00", "2026-11-08T09:10:00"
+    )
+    tracker.database.add_time_entry(
+        2, "2026-11-09T09:00:00", "2026-11-09T09:10:00"
+    )
+    tracker.database.add_time_entry(
+        1, "2026-11-10T09:00:00", "2026-11-10T09:10:00"
+    )
+
+    entries = tracker.list_entries(
+        task_id=1, days=None,
+        from_date=datetime(2026, 11, 8).date(),
+        to_date=datetime(2026, 11, 10).date(),
+        now=NOW,
+    )
+
+    assert [entry["started_at"][:10] for entry in entries] == [
+        "2026-11-08", "2026-11-10",
+    ]
+
+
+def test_list_entries_rejects_reversed_date_bounds(tracker):
+    with pytest.raises(ValueError, match="start date must not be after"):
+        tracker.list_entries(
+            days=None,
+            from_date=datetime(2026, 11, 10).date(),
+            to_date=datetime(2026, 11, 8).date(),
+            now=NOW,
+        )
+
+
 def test_list_entries_includes_running_timer(tracker):
     tracker.start(1, datetime(2026, 11, 10, 17, 0, 0))
 
@@ -80,3 +113,33 @@ def test_cli_list_shows_entries_or_a_helpful_message(tmp_path, capsys):
     assert run("timer", "list", "--task", "1", "--days", "3") == 0
     output = capsys.readouterr().out
     assert "30m | task 1: Write docs" in output
+
+
+def test_cli_list_accepts_inclusive_date_bounds(tmp_path, capsys):
+    def run(*argv):
+        return main(["--db", str(tmp_path / "t.db"), *argv])
+
+    run("add", "Write docs")
+    db = Database(tmp_path / "t.db")
+    db.add_time_entry(1, "2026-11-09T09:00:00", "2026-11-09T09:10:00")
+    db.add_time_entry(1, "2026-11-11T09:00:00", "2026-11-11T09:10:00")
+    capsys.readouterr()
+
+    assert run(
+        "timer", "list", "--from-date", "2026-11-09",
+        "--to-date", "2026-11-09",
+    ) == 0
+    output = capsys.readouterr().out
+    assert "#1 2026-11-09" in output
+    assert "2026-11-11" not in output
+
+
+def test_cli_list_reports_reversed_date_bounds(tmp_path, capsys):
+    def run(*argv):
+        return main(["--db", str(tmp_path / "t.db"), *argv])
+
+    assert run(
+        "timer", "list", "--from-date", "2026-11-10",
+        "--to-date", "2026-11-01",
+    ) == 1
+    assert "start date must not be after" in capsys.readouterr().out
