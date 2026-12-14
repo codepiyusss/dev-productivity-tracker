@@ -216,6 +216,7 @@ tracker timer log 2 1h30m --date 2026-11-08   # add time you did not track live
 tracker timer list --days 7
 tracker timer list --from-date 2026-11-01 --to-date 2026-11-07
 tracker timer summary                         # by day, category and task
+tracker timer edit 4 1h30m                    # correct a finished entry's duration
 tracker timer export --format csv --output time.csv --from-date 2026-11-01 --to-date 2026-11-30
 tracker timer delete 4                        # remove a mistaken entry
 ```
