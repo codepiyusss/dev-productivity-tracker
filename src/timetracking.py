@@ -75,18 +75,34 @@ class TimeTracker:
     def list_entries(
         self,
         task_id: Optional[int] = None,
-        days: int = 7,
-        now: Optional[datetime] = None
+        days: Optional[int] = 7,
+        now: Optional[datetime] = None,
+        from_date: Optional[date] = None,
+        to_date: Optional[date] = None
     ) -> List[Dict]:
-        """Entries from the last `days` days, oldest first, with titles."""
-        if days < 1:
+        """List entries oldest first, with titles and optional date bounds."""
+        if days is not None and days < 1:
             raise ValueError("days must be at least 1.")
 
+        if from_date and to_date and from_date > to_date:
+            raise ValueError("The start date must not be after the end date.")
+
         now = now or datetime.now()
-        first_day = now.date() - timedelta(days=days - 1)
+        since = None
+        until = None
+        if days is not None:
+            first_day = now.date() - timedelta(days=days - 1)
+            since = _stamp(datetime.combine(first_day, time.min))
+        if from_date is not None:
+            range_start = _stamp(datetime.combine(from_date, time.min))
+            since = max(since, range_start) if since else range_start
+        if to_date is not None:
+            until = _stamp(datetime.combine(to_date + timedelta(days=1), time.min))
+
         entries = self.database.get_time_entries(
             task_id=task_id,
-            since=_stamp(datetime.combine(first_day, time.min))
+            since=since,
+            until=until,
         )
 
         result = []

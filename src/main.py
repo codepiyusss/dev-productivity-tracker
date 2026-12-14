@@ -84,6 +84,15 @@ def valid_date(value):
         )
 
 
+def json_default(value):
+    """Convert model values and dates used by structured CLI output."""
+    if hasattr(value, "to_dict"):
+        return value.to_dict()
+    if isinstance(value, date):
+        return value.isoformat()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
+
+
 EXAMPLES = """examples:
   python -m src.main add "Write docs" --priority high --due-date 2026-12-01 --tags work
   python -m src.main list --status pending --sort due_date --ascending
@@ -162,6 +171,9 @@ def build_parser():
         default="created_at"
     )
     list_parser.add_argument("--ascending", action="store_true")
+    list_parser.add_argument(
+        "--json", action="store_true", help="Print matching tasks as JSON"
+    )
 
     export = commands.add_parser("export", help="Export tasks to CSV or JSON")
     export.add_argument("--format", choices=["csv", "json"], default="csv")
@@ -295,9 +307,11 @@ def build_parser():
     timer_list = timer_commands.add_parser("list", help="List recorded time entries")
     timer_list.add_argument("--task", dest="task_id", type=positive_int)
     timer_list.add_argument(
-        "--days", type=positive_int, default=7,
-        help="How many days back to show (default: 7)"
+        "--days", type=positive_int,
+        help="How many days back to show (default: 7 when no date bounds are given)"
     )
+    timer_list.add_argument("--from-date", type=valid_date, help="First start date")
+    timer_list.add_argument("--to-date", type=valid_date, help="Last start date")
 
     timer_export = timer_commands.add_parser(
         "export", help="Export tracked time to CSV or JSON"
@@ -378,8 +392,11 @@ def build_parser():
     )
     depend_list.add_argument("task_id", type=positive_int)
 
-    commands.add_parser(
+    today = commands.add_parser(
         "today", help="Your day at a glance: overdue, due today, timer, goals"
+    )
+    today.add_argument(
+        "--json", action="store_true", help="Print the dashboard as JSON"
     )
 
     next_parser = commands.add_parser(
@@ -466,6 +483,9 @@ def build_parser():
 
     show = commands.add_parser("show", help="Show all details of one task")
     show.add_argument("task_id", type=positive_int)
+    show.add_argument(
+        "--json", action="store_true", help="Print task details as JSON"
+    )
 
     reopen = commands.add_parser("reopen", help="Move a completed task back to pending")
     reopen.add_argument("task_ids", type=positive_int, nargs="+", metavar="task_id")
@@ -787,13 +807,31 @@ def handle_show(manager, args):
     tracker = TimeTracker(manager.database)
     dependencies = DependencyManager(manager.database)
     running = manager.database.get_running_entry()
+    tracked_seconds = tracker.total_seconds(task.task_id)
+    timer_running = bool(running and running["task_id"] == task.task_id)
+    blockers = dependencies.get_blockers(task.task_id)
+    dependents = dependencies.get_dependents(task.task_id)
+    notes = NoteManager(manager.database).list(task.task_id)
+
+    if args.json:
+        details = task.to_dict()
+        details.update({
+            "time_spent_seconds": tracked_seconds,
+            "timer_running": timer_running,
+            "waits_for": [item.to_dict() for item in blockers],
+            "needed_by": [item.to_dict() for item in dependents],
+            "notes": notes,
+        })
+        print(json.dumps(details, indent=2, ensure_ascii=False))
+        return 0
+
     print(format_task_details(
         task,
-        tracked_seconds=tracker.total_seconds(task.task_id),
-        timer_running=bool(running and running["task_id"] == task.task_id),
-        waits_for=dependencies.get_blockers(task.task_id),
-        needed_by=dependencies.get_dependents(task.task_id),
-        notes=NoteManager(manager.database).list(task.task_id),
+        tracked_seconds=tracked_seconds,
+        timer_running=timer_running,
+        waits_for=blockers,
+        needed_by=dependents,
+        notes=notes,
     ))
     return 0
 
@@ -1312,10 +1350,20 @@ def handle_timer(manager, args):
                 print(format_time_summary(summary))
 
         elif args.timer_command == "list":
-            entries = tracker.list_entries(args.task_id, args.days)
+            days = args.days
+            if days is None and not args.from_date and not args.to_date:
+                days = 7
+            from_day = date.fromisoformat(args.from_date) if args.from_date else None
+            to_day = date.fromisoformat(args.to_date) if args.to_date else None
+            entries = tracker.list_entries(
+                args.task_id, days, from_date=from_day, to_date=to_day
+            )
 
             if not entries:
-                print(f"No time entries in the last {pluralize(args.days, 'day')}.")
+                if args.from_date or args.to_date:
+                    print("No time entries match the requested filters.")
+                else:
+                    print(f"No time entries in the last {pluralize(days, 'day')}.")
                 return 0
 
             for entry in entries:
@@ -1652,7 +1700,11 @@ def _run(argv=None):
         return handle_depend(manager, args)
 
     if args.command == "today":
-        print(format_today(build_today_summary(manager.database)))
+        summary = build_today_summary(manager.database)
+        if args.json:
+            print(json.dumps(summary, indent=2, ensure_ascii=False, default=json_default))
+        else:
+            print(format_today(summary))
         return 0
 
     if args.command == "next":
@@ -1735,6 +1787,12 @@ def _run(argv=None):
                 if not task.completed
                 and ((task.task_id in blocked_ids) == bool(args.blocked))
             ]
+
+        if args.json:
+            print(json.dumps(
+                [task.to_dict() for task in tasks], indent=2, ensure_ascii=False
+            ))
+            return 0
 
         if not tasks:
             print("No matching tasks found.")

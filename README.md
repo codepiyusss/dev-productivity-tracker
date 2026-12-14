@@ -139,6 +139,8 @@ tracker delete 2                              # asks first; add --yes to skip
 
 - Priorities are `low`, `medium` or `high`.
 - Due dates must be real `YYYY-MM-DD` dates. Tasks past their date show `(OVERDUE)`.
+- JSON output returns task objects (including tags); `show --json` adds notes,
+  dependencies and tracked time, while `today --json` serializes the dashboard data.
 - `next` suggests ready tasks using priority and deadline urgency; blocked and completed tasks are excluded.
 
 ### Recurring tasks
@@ -212,6 +214,7 @@ tracker timer status
 tracker timer stop
 tracker timer log 2 1h30m --date 2026-11-08   # add time you did not track live
 tracker timer list --days 7
+tracker timer list --from-date 2026-11-01 --to-date 2026-11-07
 tracker timer summary                         # by day, category and task
 tracker timer edit 4 1h30m                    # correct a finished entry's duration
 tracker timer export --format csv --output time.csv --from-date 2026-11-01 --to-date 2026-11-30
